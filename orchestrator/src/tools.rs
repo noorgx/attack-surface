@@ -168,7 +168,6 @@ pub fn parse_nuclei(out: &str) -> Vec<Finding> {
                 severity: sev,
                 cvss: info["classification"]["cvss-score"]
                     .as_f64()
-                    .map(|x| x as f32)
                     .unwrap_or(sev.default_cvss()),
                 cves,
                 cwe: info["classification"]["cwe-id"]

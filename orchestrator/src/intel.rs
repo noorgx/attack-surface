@@ -9,7 +9,7 @@ use crate::model::Finding;
 
 #[derive(Default)]
 pub struct Intel {
-    pub epss: HashMap<String, f32>,
+    pub epss: HashMap<String, f64>,
     pub kev: HashSet<String>,
 }
 
@@ -58,10 +58,10 @@ impl Intel {
 /// service (database, mail UI, internal API) adds 10. P1 >= 70, P2 >= 45, P3 >= 20, else P4.
 pub fn score(
     f: &Finding,
-    epss: Option<f32>,
+    epss: Option<f64>,
     kev: bool,
     exposed_internal: bool,
-) -> (f32, &'static str) {
+) -> (f64, &'static str) {
     let s = (f.cvss / 10.0) * 60.0
         + epss.unwrap_or(0.0) * 25.0
         + if kev { 15.0 } else { 0.0 }
@@ -86,7 +86,7 @@ pub fn apply(findings: &mut [Finding], intel: &Intel, internal_hosts: &HashSet<S
             .iter()
             .filter_map(|c| intel.epss.get(c))
             .cloned()
-            .fold(None, |m: Option<f32>, e| Some(m.map_or(e, |m| m.max(e))));
+            .fold(None, |m: Option<f64>, e| Some(m.map_or(e, |m| m.max(e))));
         let kev = f.cves.iter().any(|c| intel.kev.contains(c));
         let (s, p) = score(f, epss, kev, internal_hosts.contains(&f.host));
         f.epss = epss;

@@ -117,7 +117,7 @@ async fn run_once(c: &Ctx) -> Result<serde_json::Value> {
     // 1. Discovery (DNS brute force against the zone's resolver) and scope.
     let t = Instant::now();
     let hosts = discover(c).await?;
-    timings.insert("discover", t.elapsed().as_secs_f32());
+    timings.insert("discover", t.elapsed().as_secs_f64());
     let ips: Vec<String> = hosts
         .iter()
         .map(|(_, ip)| ip.clone())
@@ -146,7 +146,7 @@ async fn run_once(c: &Ctx) -> Result<serde_json::Value> {
     )
     .await?;
     let open = tools::parse_naabu(&naabu);
-    timings.insert("ports", t.elapsed().as_secs_f32());
+    timings.insert("ports", t.elapsed().as_secs_f64());
     let t = Instant::now();
     let mut services = Vec::new();
     for (ip, ports) in &open {
@@ -175,7 +175,7 @@ async fn run_once(c: &Ctx) -> Result<serde_json::Value> {
         .unwrap_or_default();
         services.extend(tools::parse_nmap_grepable(&out));
     }
-    timings.insert("services", t.elapsed().as_secs_f32());
+    timings.insert("services", t.elapsed().as_secs_f64());
     for (host, ip) in &hosts {
         for (sip, port, svc, ver) in services.iter().filter(|s| &s.0 == ip) {
             let _ = sip;
@@ -213,7 +213,7 @@ async fn run_once(c: &Ctx) -> Result<serde_json::Value> {
     .await
     .unwrap_or_default();
     let web = tools::parse_httpx(&httpx);
-    timings.insert("probe", t.elapsed().as_secs_f32());
+    timings.insert("probe", t.elapsed().as_secs_f64());
     let urls: Vec<String> = web.iter().map(|w| w.url.clone()).collect();
     tracing::info!(web = urls.len(), "web services");
 
@@ -276,7 +276,7 @@ async fn run_once(c: &Ctx) -> Result<serde_json::Value> {
     .await
     .unwrap_or_default();
     findings.extend(tools::parse_nuclei(&nuclei));
-    timings.insert("nuclei", t.elapsed().as_secs_f32());
+    timings.insert("nuclei", t.elapsed().as_secs_f64());
     // ZAP is best-effort: it must never lose the whole run. One origin per address and port (two
     // hostnames on the same address are the same app), and a fresh ZAP session per target so its
     // in-memory message store cannot grow across targets and exhaust the container.
@@ -299,7 +299,7 @@ async fn run_once(c: &Ctx) -> Result<serde_json::Value> {
             Err(e) => tracing::warn!(url = %w.url, error = %e, "zap scan failed, continuing"),
         }
     }
-    timings.insert("zap", t.elapsed().as_secs_f32());
+    timings.insert("zap", t.elapsed().as_secs_f64());
 
     // 6. Merge, enrich, prioritize.
     let raw = findings.len();
@@ -369,7 +369,7 @@ async fn run_once(c: &Ctx) -> Result<serde_json::Value> {
         m
     });
     let stats = json!({
-        "run": run_id, "seconds": t0.elapsed().as_secs_f32(), "stage_seconds": timings,
+        "run": run_id, "seconds": t0.elapsed().as_secs_f64(), "stage_seconds": timings,
         "hosts": hosts.len(), "ips": ips.len(), "open_ports": open.values().map(Vec::len).sum::<usize>(), "web_services": urls.len(),
         "raw_findings": raw, "findings": findings.len(), "by_priority": by_priority,
         "new": new, "fixed": fixed, "reopened": reopened, "kev": findings.iter().filter(|f| f.kev).count(),

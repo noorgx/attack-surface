@@ -25,7 +25,7 @@ impl Severity {
         }
     }
     /// Fallback CVSS when a source gives none: the middle of each CVSS 3.1 band.
-    pub fn default_cvss(self) -> f32 {
+    pub fn default_cvss(self) -> f64 {
         match self {
             Self::Critical => 9.5,
             Self::High => 7.9,
@@ -45,16 +45,16 @@ pub struct Finding {
     pub issue_key: String,
     pub title: String,
     pub severity: Severity,
-    pub cvss: f32,
+    pub cvss: f64,
     pub cves: Vec<String>,
     pub cwe: Option<u32>,
     pub sources: Vec<String>,
     pub evidence: String,
     pub remediation: String,
-    pub epss: Option<f32>,
+    pub epss: Option<f64>,
     pub kev: bool,
     pub priority: Option<String>,
-    pub score: Option<f32>,
+    pub score: Option<f64>,
 }
 
 /// Issue keys shared across tools for the same weakness.
