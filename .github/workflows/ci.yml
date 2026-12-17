@@ -1,0 +1,40 @@
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  orchestrator:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: orchestrator } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: clippy, rustfmt }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: orchestrator }
+      - run: cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked
+
+  terraform:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: infra/aws } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check && terraform init -backend=false && terraform validate
+
+  # Full lab: start targets, scan, run the manual exploits, render the report.
+  lab-scan:
+    needs: [orchestrator]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - run: cp .env.example .env && docker compose up -d --wait
+      - run: python3 scripts/dojo_token.py
+      - run: docker compose --profile scan build asm && docker compose --profile scan run --rm asm run
+      - run: docker run --rm --network asm-lab_lab -v "$PWD/scripts:/s:ro" -v "$PWD/report:/report" python:3.12-slim python -I /s/manual_tests.py
+      - run: bash scripts/report.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: report, path: report.pdf }
