@@ -1,0 +1,48 @@
+[
+ {
+  "title": "JWT signed with a guessable secret allows admin impersonation",
+  "severity": "critical",
+  "cvss": 9.8,
+  "asset": "identity API (/identity)",
+  "cwe": "CWE-347 Improper Signature Verification",
+  "impact": "Any registered user can forge a token for any account, including the admin, and take it over without the password.",
+  "steps": [
+   "Register and log in as a normal user to get a valid JWT.",
+   "Change the token's `sub` claim to admin@example.com.",
+   "Re-sign with HMAC-SHA256 and the secret `crapi` (hardcoded in the service).",
+   "Call /identity/api/v2/user/dashboard with the forged token."
+  ],
+  "evidence": "Forged token accepted (HTTP 200). Dashboard returned admin account: {\"id\":5,\"name\":\"Admin\",\"email\":\"admin@example.com\",\"number\":\"9010203040\",\"picture_url\":null,\"video_url\":\"data:image/jpeg;base64,B7HoBfK09fDx0A==\",\"video_name\":\"",
+  "fix": "Sign JWTs with a long random secret from a secrets manager, or use RS256 with a protected key. Never ship a default secret."
+ },
+ {
+  "title": "Any user can read other customers' shopping baskets (BOLA)",
+  "severity": "high",
+  "cvss": 8.1,
+  "asset": "Juice Shop /rest/basket/{id}",
+  "cwe": "CWE-639 Authorization Bypass Through User-Controlled Key",
+  "impact": "A logged-in customer reads any other customer's basket, including items and applied coupons, by changing the id in the URL.",
+  "steps": [
+   "Register and log in to get a session token and your own basket id.",
+   "Request /rest/basket/1, /rest/basket/2, ... with your token.",
+   "Each returns a basket belonging to a different UserId."
+  ],
+  "evidence": "My basket id 8; read baskets of other users: basket 1 -> UserId 1, basket 2 -> UserId 2, basket 3 -> UserId 3",
+  "fix": "Check that the basket's owner matches the authenticated user before returning it."
+ },
+ {
+  "title": "SQL injection in login bypasses authentication (admin takeover)",
+  "severity": "critical",
+  "cvss": 9.8,
+  "asset": "Juice Shop /rest/user/login",
+  "cwe": "CWE-89 SQL Injection",
+  "impact": "An unauthenticated attacker logs in as the first user (the administrator) with no password, gaining full application access.",
+  "steps": [
+   "POST to /rest/user/login with email `' OR 1=1--` and any password.",
+   "The query returns the first row; the app issues that user a session.",
+   "Call /rest/user/whoami to confirm the identity."
+  ],
+  "evidence": "Login returned HTTP 200 and a token; whoami: {\"user\":{}}",
+  "fix": "Use parameterized queries or an ORM; never build SQL by string concatenation of user input."
+ }
+]
