@@ -1,0 +1,494 @@
+# Authorized targets only: everything here is deployed by this lab and reachable only on the isolated
+# lab network (10.30.0.0/24, no internet route). The orchestrator refuses anything outside 10.30.0.0/24
+# and *.lab.test. crAPI services come from OWASP crAPI (main, 2025-09-22 build), minus the LLM chatbot.
+# DefectDojo services come from its docker-compose.yml at release 3.6.100, renamed dd-*.
+name: asm-lab
+networks:
+  lab:
+    internal: true
+    ipam:
+      config:
+      - subnet: 10.30.0.0/24
+  ops:
+    ipam:
+      config:
+      - subnet: 10.31.0.0/24
+  egress: {}
+services:
+  juice-shop:
+    image: bkimminich/juice-shop:v19.1.1
+    networks:
+      lab:
+        ipv4_address: 10.30.0.30
+    mem_limit: 512m
+  dns:
+    image: coredns/coredns:1.13.1
+    command:
+    - -conf
+    - /etc/coredns/Corefile
+    volumes:
+    - ./lab/dns:/etc/coredns:ro
+    networks:
+      lab:
+        ipv4_address: 10.30.0.2
+    mem_limit: 64m
+  crapi-identity:
+    container_name: crapi-identity
+    image: crapi/crapi-identity:main
+    environment:
+    - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    - DB_NAME=crapi
+    - DB_USER=admin
+    - DB_PASSWORD=crapisecretpassword
+    - DB_HOST=postgresdb
+    - DB_PORT=5432
+    - SERVER_PORT=${IDENTITY_SERVER_PORT:-8080}
+    - ENABLE_SHELL_INJECTION=${ENABLE_SHELL_INJECTION:-false}
+    - JWT_SECRET=crapi
+    - MAILHOG_HOST=mailhog
+    - MAILHOG_PORT=1025
+    - MAILHOG_DOMAIN=example.com
+    - SMTP_HOST=smtp.example.com
+    - SMTP_PORT=587
+    - SMTP_EMAIL=user@example.com
+    - SMTP_PASS=xxxxxxxxxxxxxx
+    - SMTP_FROM=no-reply@example.com
+    - SMTP_AUTH=true
+    - SMTP_STARTTLS=true
+    - JWT_EXPIRATION=604800000
+    - ENABLE_LOG4J=${ENABLE_LOG4J:-false}
+    - API_GATEWAY_URL=https://api.mypremiumdealership.com
+    - TLS_ENABLED=${TLS_ENABLED:-false}
+    - TLS_KEYSTORE_TYPE=PKCS12
+    - TLS_KEYSTORE=classpath:certs/server.p12
+    - TLS_KEYSTORE_PASSWORD=passw0rd
+    - TLS_KEY_PASSWORD=passw0rd
+    - TLS_KEY_ALIAS=identity
+    depends_on:
+      postgresdb:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+      mailhog:
+        condition: service_started
+    healthcheck:
+      test: /app/health.sh
+      interval: 15s
+      timeout: 15s
+      retries: 15
+    networks:
+      lab:
+        ipv4_address: 10.30.0.21
+    mem_limit: 768m
+  crapi-community:
+    container_name: crapi-community
+    image: crapi/crapi-community:main
+    environment:
+    - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    - IDENTITY_SERVICE=crapi-identity:${IDENTITY_SERVER_PORT:-8080}
+    - DB_NAME=crapi
+    - DB_USER=admin
+    - DB_PASSWORD=crapisecretpassword
+    - DB_HOST=postgresdb
+    - DB_PORT=5432
+    - SERVER_PORT=${COMMUNITY_SERVER_PORT:-8087}
+    - MONGO_DB_HOST=mongodb
+    - MONGO_DB_PORT=27017
+    - MONGO_DB_USER=admin
+    - MONGO_DB_PASSWORD=crapisecretpassword
+    - MONGO_DB_NAME=crapi
+    - TLS_ENABLED=${TLS_ENABLED:-false}
+    - TLS_CERTIFICATE=certs/server.crt
+    - TLS_KEY=certs/server.key
+    depends_on:
+      postgresdb:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+      crapi-identity:
+        condition: service_healthy
+    healthcheck:
+      test: /app/health.sh
+      interval: 15s
+      timeout: 15s
+      retries: 15
+    networks:
+      lab:
+        ipv4_address: 10.30.0.22
+    mem_limit: 256m
+  crapi-workshop:
+    container_name: crapi-workshop
+    image: crapi/crapi-workshop:main
+    environment:
+    - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    - IDENTITY_SERVICE=crapi-identity:${IDENTITY_SERVER_PORT:-8080}
+    - DB_NAME=crapi
+    - DB_USER=admin
+    - DB_PASSWORD=crapisecretpassword
+    - DB_HOST=postgresdb
+    - DB_PORT=5432
+    - SERVER_PORT=${WORKSHOP_SERVER_PORT:-8000}
+    - MONGO_DB_HOST=mongodb
+    - MONGO_DB_PORT=27017
+    - MONGO_DB_USER=admin
+    - MONGO_DB_PASSWORD=crapisecretpassword
+    - MONGO_DB_NAME=crapi
+    - SECRET_KEY=crapi
+    - API_GATEWAY_URL=https://api.mypremiumdealership.com
+    - TLS_ENABLED=${TLS_ENABLED:-false}
+    - TLS_CERTIFICATE=certs/server.crt
+    - TLS_KEY=certs/server.key
+    - FILES_LIMIT=1000
+    - GUNICORN_WORKERS=${GUNICORN_WORKERS:-4}
+    - GUNICORN_TIMEOUT=${GUNICORN_TIMEOUT:-120}
+    - GUNICORN_MAX_REQUESTS=${GUNICORN_MAX_REQUESTS:-1000}
+    - GUNICORN_MAX_REQUESTS_JITTER=${GUNICORN_MAX_REQUESTS_JITTER:-50}
+    - DB_CONN_MAX_AGE=${DB_CONN_MAX_AGE:-600}
+    depends_on:
+      postgresdb:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+      crapi-identity:
+        condition: service_healthy
+      crapi-community:
+        condition: service_healthy
+    healthcheck:
+      test: /app/health.sh
+      interval: 15s
+      timeout: 15s
+      retries: 15
+    networks:
+      lab:
+        ipv4_address: 10.30.0.23
+    mem_limit: 512m
+  crapi-web:
+    container_name: crapi-web
+    image: crapi/crapi-web:main
+    environment:
+    - COMMUNITY_SERVICE=crapi-community:${COMMUNITY_SERVER_PORT:-8087}
+    - IDENTITY_SERVICE=crapi-identity:${IDENTITY_SERVER_PORT:-8080}
+    - WORKSHOP_SERVICE=crapi-workshop:${WORKSHOP_SERVER_PORT:-8000}
+    - MAILHOG_WEB_SERVICE=mailhog:8025
+    - TLS_ENABLED=${TLS_ENABLED:-false}
+    - CHATBOT_SERVICE=crapi-community:8087
+    depends_on:
+      crapi-community:
+        condition: service_healthy
+      crapi-identity:
+        condition: service_healthy
+      crapi-workshop:
+        condition: service_started
+    healthcheck:
+      test: curl 0.0.0.0:80/health
+      interval: 15s
+      timeout: 15s
+      retries: 15
+    networks:
+      lab:
+        ipv4_address: 10.30.0.20
+    mem_limit: 128m
+  postgresdb:
+    container_name: postgresdb
+    image: postgres:14
+    command:
+    - postgres
+    - -c
+    - max_connections=500
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: crapisecretpassword
+      POSTGRES_DB: crapi
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - pg_isready
+      interval: 15s
+      timeout: 15s
+      retries: 15
+    networks:
+      lab:
+        ipv4_address: 10.30.0.24
+    mem_limit: 256m
+  mongodb:
+    container_name: mongodb
+    image: mongo:4.4
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: crapisecretpassword
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongo mongodb:27017/test --quiet
+      interval: 15s
+      timeout: 15s
+      retries: 15
+      start_period: 20s
+    networks:
+      lab:
+        ipv4_address: 10.30.0.25
+    mem_limit: 384m
+  mailhog:
+    user: root
+    container_name: mailhog
+    image: crapi/mailhog:main
+    environment:
+      MH_MONGO_URI: admin:crapisecretpassword@mongodb:27017
+      MH_STORAGE: mongodb
+    healthcheck:
+      test:
+      - CMD
+      - nc
+      - -z
+      - localhost
+      - '8025'
+      interval: 15s
+      timeout: 15s
+      retries: 15
+    networks:
+      lab:
+        ipv4_address: 10.30.0.26
+    mem_limit: 128m
+  api.mypremiumdealership.com:
+    container_name: api.mypremiumdealership.com
+    image: crapi/gateway-service:main
+    healthcheck:
+      test: bash -c 'echo -n "GET / HTTP/1.1\n\n" > /dev/tcp/127.0.0.1/443'
+      interval: 15s
+      timeout: 15s
+      retries: 15
+      start_period: 15s
+    networks:
+      lab:
+        ipv4_address: 10.30.0.27
+    mem_limit: 128m
+  dd-nginx:
+    build:
+      context: ./
+      dockerfile: Dockerfile.nginx-alpine
+    image: registry.defectdojo.com/defectdojo/defectdojo-nginx:3.6.100
+    depends_on:
+      dd-uwsgi:
+        condition: service_started
+    environment:
+      NGINX_METRICS_ENABLED: ${NGINX_METRICS_ENABLED:-false}
+      DD_UWSGI_HOST: ${DD_UWSGI_HOST:-dd-uwsgi}
+      DD_UWSGI_PORT: ${DD_UWSGI_PORT:-3031}
+    volumes:
+    - defectdojo_media:/usr/share/nginx/html/media
+    networks:
+    - ops
+    ports:
+    - 127.0.0.1:8080:8080
+    mem_limit: 256m
+  dd-uwsgi:
+    build:
+      context: ./
+      dockerfile: Dockerfile.django-${DEFECT_DOJO_OS:-debian}
+      target: release
+    image: registry.defectdojo.com/defectdojo/defectdojo-django:3.6.100
+    depends_on:
+      dd-initializer:
+        condition: service_completed_successfully
+      dd-postgres:
+        condition: service_started
+      dd-valkey:
+        condition: service_started
+    entrypoint:
+    - /wait-for-it.sh
+    - ${DD_DATABASE_HOST:-postgres}:${DD_DATABASE_PORT:-5432}
+    - -t
+    - '30'
+    - --
+    - /entrypoint-uwsgi.sh
+    environment:
+      DD_DEBUG: 'False'
+      DD_DJANGO_METRICS_ENABLED: ${DD_DJANGO_METRICS_ENABLED:-False}
+      DD_ALLOWED_HOSTS: ${DD_ALLOWED_HOSTS:-*}
+      DD_DATABASE_URL: ${DD_DATABASE_URL:-postgresql://defectdojo:defectdojo@dd-postgres:5432/defectdojo}
+      DD_CELERY_BROKER_URL: ${DD_CELERY_BROKER_URL:-redis://dd-valkey:6379/0}
+      DD_CACHE_URL: ${DD_CACHE_URL:-redis://dd-valkey:6379/1}
+      DD_SECRET_KEY: ${DD_SECRET_KEY:-hhZCp@D28z!n@NED*yB!ROMt+WzsY*iq}
+      DD_CREDENTIAL_AES_256_KEY: ${DD_CREDENTIAL_AES_256_KEY:-&91a*agLqesc*0DJ+2*bAbsUZfR*4nLw}
+      DD_DATABASE_READINESS_TIMEOUT: ${DD_DATABASE_READINESS_TIMEOUT:-30}
+    volumes:
+    - type: bind
+      source: ./docker/extra_settings
+      target: /app/docker/extra_settings
+    - defectdojo_media:${DD_MEDIA_ROOT:-/app/media}
+    networks:
+    - ops
+    mem_limit: 1g
+  dd-celerybeat:
+    image: registry.defectdojo.com/defectdojo/defectdojo-django:3.6.100
+    depends_on:
+      dd-initializer:
+        condition: service_completed_successfully
+      dd-postgres:
+        condition: service_started
+      dd-valkey:
+        condition: service_started
+    entrypoint:
+    - /wait-for-it.sh
+    - ${DD_DATABASE_HOST:-postgres}:${DD_DATABASE_PORT:-5432}
+    - -t
+    - '30'
+    - --
+    - /entrypoint-celery-beat.sh
+    environment:
+      DD_DATABASE_URL: ${DD_DATABASE_URL:-postgresql://defectdojo:defectdojo@dd-postgres:5432/defectdojo}
+      DD_CELERY_BROKER_URL: ${DD_CELERY_BROKER_URL:-redis://dd-valkey:6379/0}
+      DD_CACHE_URL: ${DD_CACHE_URL:-redis://dd-valkey:6379/1}
+      DD_SECRET_KEY: ${DD_SECRET_KEY:-hhZCp@D28z!n@NED*yB!ROMt+WzsY*iq}
+      DD_CREDENTIAL_AES_256_KEY: ${DD_CREDENTIAL_AES_256_KEY:-&91a*agLqesc*0DJ+2*bAbsUZfR*4nLw}
+      DD_DATABASE_READINESS_TIMEOUT: ${DD_DATABASE_READINESS_TIMEOUT:-30}
+    volumes:
+    - type: bind
+      source: ./docker/extra_settings
+      target: /app/docker/extra_settings
+    networks:
+    - ops
+    mem_limit: 256m
+  dd-celeryworker:
+    image: registry.defectdojo.com/defectdojo/defectdojo-django:3.6.100
+    depends_on:
+      dd-initializer:
+        condition: service_completed_successfully
+      dd-postgres:
+        condition: service_started
+      dd-valkey:
+        condition: service_started
+    entrypoint:
+    - /wait-for-it.sh
+    - ${DD_DATABASE_HOST:-postgres}:${DD_DATABASE_PORT:-5432}
+    - -t
+    - '30'
+    - --
+    - /entrypoint-celery-worker.sh
+    environment:
+      DD_DATABASE_URL: ${DD_DATABASE_URL:-postgresql://defectdojo:defectdojo@dd-postgres:5432/defectdojo}
+      DD_CELERY_BROKER_URL: ${DD_CELERY_BROKER_URL:-redis://dd-valkey:6379/0}
+      DD_CACHE_URL: ${DD_CACHE_URL:-redis://dd-valkey:6379/1}
+      DD_SECRET_KEY: ${DD_SECRET_KEY:-hhZCp@D28z!n@NED*yB!ROMt+WzsY*iq}
+      DD_CREDENTIAL_AES_256_KEY: ${DD_CREDENTIAL_AES_256_KEY:-&91a*agLqesc*0DJ+2*bAbsUZfR*4nLw}
+      DD_DATABASE_READINESS_TIMEOUT: ${DD_DATABASE_READINESS_TIMEOUT:-30}
+    volumes:
+    - type: bind
+      source: ./docker/extra_settings
+      target: /app/docker/extra_settings
+    - defectdojo_media:${DD_MEDIA_ROOT:-/app/media}
+    networks:
+    - ops
+    mem_limit: 768m
+  dd-initializer:
+    image: registry.defectdojo.com/defectdojo/defectdojo-django:3.6.100
+    depends_on:
+      dd-postgres:
+        condition: service_started
+    entrypoint:
+    - /wait-for-it.sh
+    - ${DD_DATABASE_HOST:-postgres}:${DD_DATABASE_PORT:-5432}
+    - --
+    - /entrypoint-initializer.sh
+    environment:
+      DD_DATABASE_URL: ${DD_DATABASE_URL:-postgresql://defectdojo:defectdojo@dd-postgres:5432/defectdojo}
+      DD_ADMIN_USER: ${DD_ADMIN_USER:-admin}
+      DD_ADMIN_MAIL: ${DD_ADMIN_USER:-admin@defectdojo.local}
+      DD_ADMIN_FIRST_NAME: ${DD_ADMIN_FIRST_NAME:-Admin}
+      DD_ADMIN_LAST_NAME: ${DD_ADMIN_LAST_NAME:-User}
+      DD_INITIALIZE: ${DD_INITIALIZE:-true}
+      DD_SECRET_KEY: ${DD_SECRET_KEY:-hhZCp@D28z!n@NED*yB!ROMt+WzsY*iq}
+      DD_CREDENTIAL_AES_256_KEY: ${DD_CREDENTIAL_AES_256_KEY:-&91a*agLqesc*0DJ+2*bAbsUZfR*4nLw}
+      DD_DATABASE_READINESS_TIMEOUT: ${DD_DATABASE_READINESS_TIMEOUT:-30}
+      DD_ADMIN_PASSWORD: ${DD_ADMIN_PASSWORD}
+    volumes:
+    - type: bind
+      source: ./docker/extra_settings
+      target: /app/docker/extra_settings
+    networks:
+    - ops
+    mem_limit: 768m
+  dd-postgres:
+    image: postgres:18.6-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
+    environment:
+      PGDATA: /var/lib/postgresql/data
+      POSTGRES_DB: ${DD_DATABASE_NAME:-defectdojo}
+      POSTGRES_USER: ${DD_DATABASE_USER:-defectdojo}
+      POSTGRES_PASSWORD: ${DD_DATABASE_PASSWORD:-defectdojo}
+    volumes:
+    - defectdojo_postgres:/var/lib/postgresql/data
+    networks:
+    - ops
+    mem_limit: 512m
+  dd-valkey:
+    image: valkey/valkey:9.1.2-alpine@sha256:48332870af354a799964c0012ae1194a0bf2bf894eb508f945810596dc2d8d11
+    volumes:
+    - defectdojo_redis:/data
+    networks:
+    - ops
+    mem_limit: 256m
+  zap:
+    image: zaproxy/zap-stable:2.17.1
+    command:
+    - zap.sh
+    - -daemon
+    - -host
+    - 0.0.0.0
+    - -port
+    - '8080'
+    - -config
+    - api.disablekey=true
+    - -config
+    - api.addrs.addr.name=.*
+    - -config
+    - api.addrs.addr.regex=true
+    networks:
+      lab:
+        ipv4_address: 10.30.0.40
+    mem_limit: 4g
+    dns:
+    - 10.30.0.2
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx2560m
+  asm-db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: asm
+      POSTGRES_USER: asm
+      POSTGRES_PASSWORD: ${ASM_DB_PASSWORD}
+    networks:
+    - ops
+    mem_limit: 256m
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - pg_isready -U asm
+      interval: 3s
+      retries: 20
+  asm:
+    build: ./orchestrator
+    command:
+    - run
+    profiles:
+    - scan
+    environment:
+      DATABASE_URL: postgres://asm:${ASM_DB_PASSWORD}@asm-db:5432/asm
+      DOJO_URL: http://dd-nginx:8080
+      DOJO_TOKEN: ${DOJO_TOKEN:-}
+      ASM_ZAP: http://10.30.0.40:8080
+    volumes:
+    - ./results:/out
+    networks:
+      egress:
+        priority: 1000
+      lab:
+        ipv4_address: 10.30.0.50
+        priority: 100
+      ops:
+        priority: 50
+    depends_on:
+      asm-db:
+        condition: service_healthy
+    mem_limit: 1g
+volumes:
+  defectdojo_postgres: {}
+  defectdojo_media: {}
+  defectdojo_redis: {}

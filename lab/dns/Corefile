@@ -1,0 +1,4 @@
+lab.test:53 {
+    file /etc/coredns/lab.test.db
+    log
+}

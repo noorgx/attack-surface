@@ -1,0 +1,11 @@
+.env
+.cache/
+.up*.log
+orchestrator/target/
+results/*.log
+report.pdf
+lab/*-upstream.yml
+**/.terraform/
+*.tfstate*
+__pycache__/
+.playwright-mcp/

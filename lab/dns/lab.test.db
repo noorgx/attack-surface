@@ -1,0 +1,13 @@
+$ORIGIN lab.test.
+$TTL 60
+@        IN SOA ns.lab.test. ops.lab.test. 2026121701 3600 600 86400 60
+@        IN NS  ns.lab.test.
+ns       IN A   10.30.0.2
+shop     IN A   10.30.0.30   ; customer store (Juice Shop)
+staging  IN A   10.30.0.30   ; forgotten staging copy of the store
+cars     IN A   10.30.0.20   ; vehicle owner portal (crAPI web)
+api      IN A   10.30.0.21   ; identity API exposed directly (should sit behind the web tier)
+workshop IN A   10.30.0.23   ; workshop API exposed directly
+mail     IN A   10.30.0.26   ; test mail server UI left reachable
+db       IN A   10.30.0.24   ; database host
+legacy   IN A   10.30.0.99   ; dangling record: nothing answers
