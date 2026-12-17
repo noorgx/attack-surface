@@ -1,0 +1,7 @@
+01-defectdojo-overview.png: "DefectDojo after two runs: 36 findings this week, 34 active, 2 closed automatically when they stopped appearing"
+02-defectdojo-open-findings.png: "Open findings imported by the orchestrator, highest severity first, each with CWE and SLA"
+03-defectdojo-finding.png: "One low-risk ZAP issue seen on 98 URLs is one finding with an instance count, not 98 findings"
+04-report-p1.png: "Pentest report (Typst), cover page"
+05-report-p2.png: "Executive summary from this run's data, scope and method, and the first manual findings with exploit evidence"
+06-report-p3.png: "Remaining manual finding, then the ranked automated findings with scores rounded to one decimal"
+07-run-summary.png: "One full run: 551 raw results to 34 findings in 862 s; 'fixed 151' is the first run's per-URL findings closing after the switch to per-origin keys, not remediation"
