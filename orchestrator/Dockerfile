@@ -24,6 +24,12 @@ COPY --from=build /src/target/release/asm /usr/local/bin/asm
 COPY wordlist.txt /app/wordlist.txt
 COPY resolvers.txt /app/resolvers.txt
 USER asm
-RUN nuclei -update-templates -silent && nuclei -version 2>&1 | tail -1
+# Pinned template release: "-update-templates" took whatever was newest at build time, so two builds of the same
+# code scanned with different template sets and results could not be reproduced. Bump on purpose.
+ARG NUCLEI_TEMPLATES=v10.5.4
+RUN wget -qO- "https://github.com/projectdiscovery/nuclei-templates/archive/refs/tags/${NUCLEI_TEMPLATES}.tar.gz" \
+      | tar -xz -C /tmp \
+ && mv /tmp/nuclei-templates-* /home/asm/nuclei-templates \
+ && nuclei -templates-version 2>&1 | tail -1
 ENTRYPOINT ["asm"]
 CMD ["run"]

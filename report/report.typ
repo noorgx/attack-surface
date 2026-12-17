@@ -60,7 +60,7 @@
   inset: 4pt,
   table.header([*P*], [*Severity*], [*Finding*], [*Asset*], [*Score*]),
   ..autofind.slice(0, calc.min(autofind.len(), 40)).map(f => (
-    [#f.priority], pill(f.severity), [#f.title #text(7.5pt, fill: gray)[(#f.sources.join(", "))]], [#text(8pt)[#f.host:#f.port]], [#calc.round(f.score, digits: 1)],
+    [#f.priority], pill(f.severity), [#f.title #text(7.5pt, fill: gray)[(#f.sources.join(", ")#if f.at("instances", default: 1) > 1 [, #f.instances URLs])]], [#text(8pt)[#f.host:#f.port]], [#calc.round(f.score, digits: 1)],
   )).flatten()
 )
 

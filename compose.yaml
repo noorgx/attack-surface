@@ -304,6 +304,9 @@ services:
       DD_DJANGO_METRICS_ENABLED: ${DD_DJANGO_METRICS_ENABLED:-False}
       DD_ALLOWED_HOSTS: ${DD_ALLOWED_HOSTS:-*}
       DD_DATABASE_URL: ${DD_DATABASE_URL:-postgresql://defectdojo:defectdojo@dd-postgres:5432/defectdojo}
+      # Dedupe our findings by the orchestrator's fingerprint, not DefectDojo's text hash: the hash ignores the
+      # endpoint, so two real findings (same generic title, or ports 80 and 443) merged and 22 became 20.
+      DD_DEDUPLICATION_ALGORITHM_PER_PARSER: '{"Generic Findings Import": "unique_id_from_tool"}'
       DD_CELERY_BROKER_URL: ${DD_CELERY_BROKER_URL:-redis://dd-valkey:6379/0}
       DD_CACHE_URL: ${DD_CACHE_URL:-redis://dd-valkey:6379/1}
       DD_SECRET_KEY: ${DD_SECRET_KEY:-hhZCp@D28z!n@NED*yB!ROMt+WzsY*iq}
@@ -335,6 +338,9 @@ services:
     - /entrypoint-celery-beat.sh
     environment:
       DD_DATABASE_URL: ${DD_DATABASE_URL:-postgresql://defectdojo:defectdojo@dd-postgres:5432/defectdojo}
+      # Dedupe our findings by the orchestrator's fingerprint, not DefectDojo's text hash: the hash ignores the
+      # endpoint, so two real findings (same generic title, or ports 80 and 443) merged and 22 became 20.
+      DD_DEDUPLICATION_ALGORITHM_PER_PARSER: '{"Generic Findings Import": "unique_id_from_tool"}'
       DD_CELERY_BROKER_URL: ${DD_CELERY_BROKER_URL:-redis://dd-valkey:6379/0}
       DD_CACHE_URL: ${DD_CACHE_URL:-redis://dd-valkey:6379/1}
       DD_SECRET_KEY: ${DD_SECRET_KEY:-hhZCp@D28z!n@NED*yB!ROMt+WzsY*iq}
@@ -365,6 +371,9 @@ services:
     - /entrypoint-celery-worker.sh
     environment:
       DD_DATABASE_URL: ${DD_DATABASE_URL:-postgresql://defectdojo:defectdojo@dd-postgres:5432/defectdojo}
+      # Dedupe our findings by the orchestrator's fingerprint, not DefectDojo's text hash: the hash ignores the
+      # endpoint, so two real findings (same generic title, or ports 80 and 443) merged and 22 became 20.
+      DD_DEDUPLICATION_ALGORITHM_PER_PARSER: '{"Generic Findings Import": "unique_id_from_tool"}'
       DD_CELERY_BROKER_URL: ${DD_CELERY_BROKER_URL:-redis://dd-valkey:6379/0}
       DD_CACHE_URL: ${DD_CACHE_URL:-redis://dd-valkey:6379/1}
       DD_SECRET_KEY: ${DD_SECRET_KEY:-hhZCp@D28z!n@NED*yB!ROMt+WzsY*iq}
@@ -390,6 +399,9 @@ services:
     - /entrypoint-initializer.sh
     environment:
       DD_DATABASE_URL: ${DD_DATABASE_URL:-postgresql://defectdojo:defectdojo@dd-postgres:5432/defectdojo}
+      # Dedupe our findings by the orchestrator's fingerprint, not DefectDojo's text hash: the hash ignores the
+      # endpoint, so two real findings (same generic title, or ports 80 and 443) merged and 22 became 20.
+      DD_DEDUPLICATION_ALGORITHM_PER_PARSER: '{"Generic Findings Import": "unique_id_from_tool"}'
       DD_ADMIN_USER: ${DD_ADMIN_USER:-admin}
       DD_ADMIN_MAIL: ${DD_ADMIN_USER:-admin@defectdojo.local}
       DD_ADMIN_FIRST_NAME: ${DD_ADMIN_FIRST_NAME:-Admin}

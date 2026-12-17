@@ -27,8 +27,9 @@ struct Kev {
     vulnerabilities: Vec<KevRow>,
 }
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct KevRow {
+    // CISA spells it cveID; camelCase would expect cveId, which failed every decode, so KEV never loaded.
+    #[serde(rename = "cveID")]
     cve_id: String,
 }
 
@@ -123,5 +124,14 @@ mod tests {
             "nmap",
         );
         assert_eq!(score(&high, None, false, true).1, "P2"); // 47.4 + 10
+    }
+
+    #[test]
+    fn decodes_the_cisa_kev_shape() {
+        let kev: Kev = serde_json::from_str(
+            r#"{"title":"CISA Catalog","count":1,"vulnerabilities":[{"cveID":"CVE-2021-44228","vendorProject":"Apache"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(kev.vulnerabilities[0].cve_id, "CVE-2021-44228");
     }
 }

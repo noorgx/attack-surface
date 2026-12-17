@@ -230,7 +230,7 @@ async fn run_once(c: &Ctx) -> Result<serde_json::Value> {
             if matches!(svc.as_str(), "postgresql" | "mongodb" | "mysql" | "redis") {
                 let key = format!("exposed-{svc}");
                 findings.push(Finding {
-                    fingerprint: model::fingerprint(host, *port, "/", &key),
+                    fingerprint: model::fingerprint(host, *port, "/", &key, Severity::High),
                     host: host.clone(),
                     port: *port,
                     path: "/".into(),
@@ -247,6 +247,7 @@ async fn run_once(c: &Ctx) -> Result<serde_json::Value> {
                     kev: false,
                     priority: None,
                     score: None,
+                    instances: 1,
                 });
             }
         }
@@ -268,6 +269,7 @@ async fn run_once(c: &Ctx) -> Result<serde_json::Value> {
             "-c",
             "25",
             "-ni",
+            "-duc", // templates are pinned in the image; never update at scan time
             "-r",
             "/app/resolvers.txt", // the lab CoreDNS, so *.lab.test resolves
         ],
@@ -502,7 +504,7 @@ async fn dojo_import(
     let generic = json!({"findings": findings.iter().map(|f| json!({
         "title": f.title,
         "severity": match f.severity { Severity::Critical => "Critical", Severity::High => "High", Severity::Medium => "Medium", Severity::Low => "Low", Severity::Info => "Info" },
-        "description": format!("{}\n\nPriority {} (score {}). Sources: {}. EPSS: {}. CISA KEV: {}.", f.evidence, f.priority.clone().unwrap_or_default(), f.score.unwrap_or(0.0), f.sources.join(", "), f.epss.map(|e| format!("{e:.3}")).unwrap_or("n/a".into()), f.kev),
+        "description": format!("{}\n\nSeen on {} URL(s). Priority {} (score {}). Sources: {}. EPSS: {}. CISA KEV: {}.", f.evidence, f.instances, f.priority.clone().unwrap_or_default(), f.score.unwrap_or(0.0), f.sources.join(", "), f.epss.map(|e| format!("{e:.3}")).unwrap_or("n/a".into()), f.kev),
         "mitigation": f.remediation,
         "cwe": f.cwe.unwrap_or(0),
         "cve": f.cves.first(),

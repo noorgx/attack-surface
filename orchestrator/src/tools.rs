@@ -159,7 +159,7 @@ pub fn parse_nuclei(out: &str) -> Vec<Finding> {
                 .filter_map(|c| c.as_str().map(|s| s.to_uppercase()))
                 .collect();
             Finding {
-                fingerprint: fingerprint(&host, port, &path, &key),
+                fingerprint: fingerprint(&host, port, &path, &key, sev),
                 host,
                 port,
                 path,
@@ -191,6 +191,7 @@ pub fn parse_nuclei(out: &str) -> Vec<Finding> {
                 kev: false,
                 priority: None,
                 score: None,
+                instances: 1,
             }
         })
         .collect()
@@ -221,7 +222,7 @@ pub fn parse_zap(out: &str) -> Vec<Finding> {
                 format!("{path}#{param}")
             };
             Finding {
-                fingerprint: fingerprint(&host, port, &fp_path, &key),
+                fingerprint: fingerprint(&host, port, &fp_path, &key, sev),
                 host,
                 port,
                 path,
@@ -250,6 +251,7 @@ pub fn parse_zap(out: &str) -> Vec<Finding> {
                 kev: false,
                 priority: None,
                 score: None,
+                instances: 1,
             }
         })
         .collect()

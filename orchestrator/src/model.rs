@@ -1,6 +1,7 @@
 //! One finding model for every tool. The fingerprint decides what counts as "the same issue": the asset
-//! (host and port, plus path for web issues) and a tool-neutral issue key, so nuclei and ZAP reports of
-//! the same missing header on the same page merge into one finding with two sources.
+//! (host and port, plus the path for Medium and above) and a tool-neutral issue key, so nuclei and ZAP
+//! reports of the same missing header merge into one finding with two sources, and a low-risk page issue
+//! seen on 96 URLs is one finding with 96 instances, not 96 findings.
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -55,6 +56,13 @@ pub struct Finding {
     pub kev: bool,
     pub priority: Option<String>,
     pub score: Option<f64>,
+    /// How many raw results (URLs, parameters, tools) merged into this finding.
+    #[serde(default = "one")]
+    pub instances: u32,
+}
+
+fn one() -> u32 {
+    1
 }
 
 /// Issue keys shared across tools for the same weakness.
@@ -84,9 +92,11 @@ pub fn canonical_issue(raw: &str) -> String {
         .to_string()
 }
 
-/// Header and transport issues apply to the whole origin; everything else is per path.
-pub fn fingerprint(host: &str, port: u16, path: &str, issue_key: &str) -> String {
-    let origin_wide = issue_key.starts_with("missing-") || issue_key == "permissive-cors";
+/// Header and transport issues, and anything Low or Info, are one finding per origin (their URLs become
+/// instances); Medium and above stay per path, where the exact endpoint matters for the fix.
+pub fn fingerprint(host: &str, port: u16, path: &str, issue_key: &str, severity: Severity) -> String {
+    let origin_wide =
+        issue_key.starts_with("missing-") || issue_key == "permissive-cors" || severity <= Severity::Low;
     let p = if origin_wide {
         "*"
     } else {
@@ -104,6 +114,7 @@ pub fn dedupe(mut all: Vec<Finding>) -> Vec<Finding> {
     for f in all {
         match out.last_mut() {
             Some(last) if last.fingerprint == f.fingerprint => {
+                last.instances += f.instances;
                 if f.severity > last.severity {
                     last.severity = f.severity;
                     last.title = f.title;
@@ -130,7 +141,7 @@ pub fn dedupe(mut all: Vec<Finding>) -> Vec<Finding> {
 pub fn sample(host: &str, path: &str, raw_issue: &str, sev: Severity, source: &str) -> Finding {
     let key = canonical_issue(raw_issue);
     Finding {
-        fingerprint: fingerprint(host, 80, path, &key),
+        fingerprint: fingerprint(host, 80, path, &key, sev),
         host: host.into(),
         port: 80,
         path: path.into(),
@@ -147,6 +158,7 @@ pub fn sample(host: &str, path: &str, raw_issue: &str, sev: Severity, source: &s
         kev: false,
         priority: None,
         score: None,
+        instances: 1,
     }
 }
 
@@ -209,4 +221,21 @@ mod tests {
         );
         assert_eq!(dedupe(vec![a, b, c]).len(), 2);
     }
+
+    #[test]
+    fn low_risk_page_issues_merge_per_origin_with_instances() {
+        let a = sample("cars.lab.test", "/a", "Timestamp Disclosure - Unix", Severity::Low, "zap");
+        let b = sample("cars.lab.test", "/b", "Timestamp Disclosure - Unix", Severity::Low, "zap");
+        let merged = dedupe(vec![a, b]);
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged[0].instances, 2);
+    }
+
+    #[test]
+    fn medium_and_above_stay_per_path() {
+        let a = sample("cars.lab.test", "/login", "SQL Injection", Severity::High, "zap");
+        let b = sample("cars.lab.test", "/search", "SQL Injection", Severity::High, "zap");
+        assert_eq!(dedupe(vec![a, b]).len(), 2);
+    }
 }
+
